@@ -11,6 +11,16 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -109,6 +119,13 @@ fun HomeScreen(
             if (viewModel.homeFeedMode == "trending") viewModel.musicTrendingShelves else viewModel.musicHomeShelves
         }
 
+        val listState = rememberLazyListState()
+        val isCollapsed by remember {
+            derivedStateOf {
+                listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 96
+            }
+        }
+
         var pullRefreshing by remember { mutableStateOf(false) }
         LaunchedEffect(viewModel.isLoadingHome) {
             if (!viewModel.isLoadingHome) pullRefreshing = false
@@ -124,7 +141,9 @@ fun HomeScreen(
                 .widthIn(max = 1160.dp)
                 .fillMaxSize()
         ) {
+            Box(modifier = Modifier.fillMaxSize()) {
             LazyColumn(
+                state = listState,
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(20.dp)
@@ -184,83 +203,7 @@ fun HomeScreen(
                                     tint = Encore.colors.textPrimary
                                 )
                             }
-                            DropdownMenu(
-                                expanded = showOverflowMenu,
-                                onDismissRequest = { showOverflowMenu = false },
-                                containerColor = Encore.colors.elevated
-                            ) {
-                                DropdownMenuItem(
-                                    text = { Text("Settings") },
-                                    leadingIcon = {
-                                        Icon(
-                                            imageVector = XroIcons.Settings,
-                                            contentDescription = null,
-                                            tint = Encore.colors.textSubdued
-                                        )
-                                    },
-                                    onClick = {
-                                        showOverflowMenu = false
-                                        onOpenSettings()
-                                    }
-                                )
-                                DropdownMenuItem(
-                                    text = { Text("Battery optimisation") },
-                                    leadingIcon = {
-                                        Icon(
-                                            imageVector = XroIcons.BatterySaver,
-                                            contentDescription = null,
-                                            tint = Encore.colors.textSubdued
-                                        )
-                                    },
-                                    onClick = {
-                                        showOverflowMenu = false
-                                        runCatching {
-                                            context.startActivity(
-                                                Intent(
-                                                    Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
-                                                    Uri.parse("package:${context.packageName}")
-                                                )
-                                            )
-                                        }
-                                    }
-                                )
-                                DropdownMenuItem(
-                                    text = { Text("Open link or ID") },
-                                    leadingIcon = {
-                                        Icon(
-                                            imageVector = XroIcons.Link,
-                                            contentDescription = null,
-                                            tint = Encore.colors.textSubdued
-                                        )
-                                    },
-                                    onClick = {
-                                        showOverflowMenu = false
-                                        showLinkDialog = true
-                                    }
-                                )
-                                DropdownMenuItem(
-                                    text = { Text("Check for updates") },
-                                    onClick = {
-                                        showOverflowMenu = false
-                                        updateScope.launch { UpdateController.check(context, force = true) }
-                                    }
-                                )
-                                DropdownMenuItem(
-                                    text = { Text("Refresh") },
-                                    leadingIcon = {
-                                        Icon(
-                                            imageVector = XroIcons.Refresh,
-                                            contentDescription = null,
-                                            tint = Encore.colors.textSubdued
-                                        )
-                                    },
-                                    onClick = {
-                                        showOverflowMenu = false
-                                        viewModel.refreshHomeFeed()
-                                    }
-                                )
-                            }
-                        }
+}
                     }
                 }
             }
@@ -612,6 +555,38 @@ fun HomeScreen(
                 }
             }
             }
+
+            HomeCollapsedBar(
+                visible = isCollapsed,
+                onOverflow = { showOverflowMenu = true }
+            )
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(top = 6.dp, end = 6.dp)
+            ) {
+                HomeOverflowMenu(
+                    expanded = showOverflowMenu,
+                    onDismiss = { showOverflowMenu = false },
+                    onSettings = onOpenSettings,
+                    onBatteryOptimisation = {
+                        runCatching {
+                            context.startActivity(
+                                Intent(
+                                    Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                                    Uri.parse("package:${context.packageName}")
+                                )
+                            )
+                        }
+                    },
+                    onOpenLink = { showLinkDialog = true },
+                    onCheckUpdates = {
+                        updateScope.launch { UpdateController.check(context, force = true) }
+                    },
+                    onRefresh = { viewModel.refreshHomeFeed() }
+                )
+            }
+            }
         }
     }
 
@@ -697,5 +672,112 @@ fun HomeScreen(
                 addToPlaylistTrack = null
             }
         )
+    }
+}
+
+@Composable
+private fun HomeOverflowMenu(
+    expanded: Boolean,
+    onDismiss: () -> Unit,
+    onSettings: () -> Unit,
+    onBatteryOptimisation: () -> Unit,
+    onOpenLink: () -> Unit,
+    onCheckUpdates: () -> Unit,
+    onRefresh: () -> Unit
+) {
+    DropdownMenu(
+        expanded = expanded,
+        onDismissRequest = onDismiss,
+        containerColor = Encore.colors.elevated
+    ) {
+        DropdownMenuItem(
+            text = { Text("Settings") },
+            leadingIcon = { Icon(XroIcons.Settings, null, tint = Encore.colors.textSubdued) },
+            onClick = { onDismiss(); onSettings() }
+        )
+        DropdownMenuItem(
+            text = { Text("Battery optimisation") },
+            leadingIcon = { Icon(XroIcons.BatterySaver, null, tint = Encore.colors.textSubdued) },
+            onClick = { onDismiss(); onBatteryOptimisation() }
+        )
+        DropdownMenuItem(
+            text = { Text("Open link or ID") },
+            leadingIcon = { Icon(XroIcons.Link, null, tint = Encore.colors.textSubdued) },
+            onClick = { onDismiss(); onOpenLink() }
+        )
+        DropdownMenuItem(
+            text = { Text("Check for updates") },
+            onClick = { onDismiss(); onCheckUpdates() }
+        )
+        DropdownMenuItem(
+            text = { Text("Refresh") },
+            leadingIcon = { Icon(XroIcons.Refresh, null, tint = Encore.colors.textSubdued) },
+            onClick = { onDismiss(); onRefresh() }
+        )
+    }
+}
+
+/** Brand pill that takes over once the full header scrolls away. */
+@Composable
+private fun HomeCollapsedBar(visible: Boolean, onOverflow: () -> Unit) {
+    AnimatedVisibility(
+        visible = visible,
+        enter = fadeIn(tween(180)) +
+            slideInVertically(tween(220)) { -it / 3 } +
+            scaleIn(tween(220), initialScale = 0.94f, transformOrigin = TransformOrigin(0f, 0f)),
+        exit = fadeOut(tween(140)) + slideOutVertically(tween(160)) { -it / 3 },
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Surface(
+                shape = RoundedCornerShape(50),
+                color = Encore.colors.elevated.copy(alpha = 0.94f),
+                shadowElevation = 10.dp
+            ) {
+                Row(
+                    modifier = Modifier.padding(start = 6.dp, end = 14.dp, top = 6.dp, bottom = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(26.dp)
+                            .clip(RoundedCornerShape(7.dp))
+                            .background(Encore.colors.green),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = XroIcons.GraphicEq,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onPrimary,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
+                    Text(
+                        text = stringResource(R.string.app_name),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onBackground
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.weight(1f))
+            IosIconButton(
+                onClick = onOverflow,
+                containerColor = Encore.colors.elevated.copy(alpha = 0.94f),
+                size = 40.dp
+            ) {
+                Icon(
+                    imageVector = XroIcons.MoreVert,
+                    contentDescription = "More options",
+                    tint = Encore.colors.textPrimary
+                )
+            }
+        }
     }
 }
