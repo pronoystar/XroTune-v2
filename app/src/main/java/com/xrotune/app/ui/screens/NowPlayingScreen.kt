@@ -24,6 +24,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.Color
@@ -71,7 +73,8 @@ fun NowPlayingScreen(
     viewModel: MusicViewModel,
     modifier: Modifier = Modifier,
     dragOffsetPx: MutableFloatState? = null,
-    collapseDistancePx: Float = 0f
+    collapseDistancePx: Float = 0f,
+    heroProgress: Float = 1f
 ) {
     BackHandler { viewModel.showNowPlayingSheet = false }
 
@@ -79,6 +82,17 @@ fun NowPlayingScreen(
     val fallbackCollapsePx = with(density) { LocalConfiguration.current.screenHeightDp.dp.toPx() }
     val sheetOffset = dragOffsetPx ?: remember { mutableFloatStateOf(0f) }
     val collapsePx = if (collapseDistancePx > 0f) collapseDistancePx else fallbackCollapsePx
+    val heroLayer = Modifier.graphicsLayer {
+        val p = heroProgress.coerceIn(0f, 1f)
+        if (p < 0.999f) {
+            val s = 0.55f + 0.45f * p
+            scaleX = s
+            scaleY = s
+            translationY = (1f - p) * 110.dp.toPx()
+            alpha = 0.15f + 0.85f * p
+            transformOrigin = TransformOrigin(0.5f, 1f)
+        }
+    }
 
     val currentSong = viewModel.playerManager.currentSong ?: return
     val isPlaying = viewModel.playerManager.isPlaying
@@ -260,6 +274,7 @@ fun NowPlayingScreen(
                                                 modifier = Modifier
                                                     .fillMaxWidth()
                                                     .heightIn(min = 160.dp, max = landscapeArtMaxHeight)
+                                                    .then(heroLayer)
                                             )
                                         }
 
@@ -335,6 +350,7 @@ fun NowPlayingScreen(
                                                 modifier = Modifier
                                                     .fillMaxWidth()
                                                     .heightIn(min = 150.dp, max = maxArtHeight)
+                                                    .then(heroLayer)
                                             )
                                         }
 

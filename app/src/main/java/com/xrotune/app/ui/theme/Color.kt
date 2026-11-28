@@ -54,6 +54,17 @@ val EncoreDark = EncoreColors(
     isDark = true
 )
 
+val EncoreAmoled = EncoreDark.copy(
+    base = Color(0xFF000000),
+    tinted = Color(0xFF070707),
+    elevated = Color(0xFF0E0E0E),
+    contrasting = Color(0xFF151515),
+    card = Color(0xFF1B1B1B),
+    placeholder = Color(0xFF2E2E2E),
+    divider = Color(0xFF171717),
+    scrim = Color(0xE6000000)
+)
+
 val EncoreLight = EncoreColors(
     base = Color(0xFFFFFFFF),
     tinted = Color(0xFFF5F5F5),

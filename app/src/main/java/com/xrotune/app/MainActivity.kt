@@ -86,10 +86,13 @@ class MainActivity : ComponentActivity() {
         handleIntent(intent)
 
         findViewById<ComposeView>(R.id.compose_root).setContent {
-            XroTuneTheme {
+            val appViewModel: MusicViewModel = viewModel()
+            val appSettings by appViewModel.userSettings.collectAsStateWithLifecycle()
+            XroTuneTheme(amoledBlack = appSettings.amoledBlack) {
                 MainAppScreen(
                     openPlayerTrigger = openPlayerFromIntent,
-                    onConsumeOpenPlayerTrigger = { openPlayerFromIntent = false }
+                    onConsumeOpenPlayerTrigger = { openPlayerFromIntent = false },
+                    viewModel = appViewModel
                 )
 
                 val updateContext = LocalContext.current
@@ -388,6 +391,12 @@ fun MainAppScreen(
         }
         val sheetOffsetPx = remember { mutableFloatStateOf(0f) }
         var nowPlayingOverlayVisible by remember { mutableStateOf(false) }
+        // 0 -> 1 while the player opens: the cover grows out of the mini player.
+        val playerHeroProgress by animateFloatAsState(
+            targetValue = if (nowPlayingOverlayVisible) 1f else 0f,
+            animationSpec = spring(dampingRatio = 0.78f, stiffness = 250f),
+            label = "playerHeroProgress"
+        )
 
         LaunchedEffect(isNowPlayingPopupVisible) {
             if (isNowPlayingPopupVisible) {
@@ -468,7 +477,8 @@ fun MainAppScreen(
                 NowPlayingScreen(
                     viewModel = viewModel,
                     dragOffsetPx = sheetOffsetPx,
-                    collapseDistancePx = collapseDistancePx
+                    collapseDistancePx = collapseDistancePx,
+                    heroProgress = playerHeroProgress
                 )
             }
         }

@@ -63,6 +63,8 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
@@ -696,6 +698,35 @@ fun SoftPulseLoadingIndicator(
     }
 }
 
+/** Sweeping light band used on skeleton placeholders. */
+fun Modifier.shimmer(
+    durationMillis: Int = 1250,
+    highlight: Color = Color.White.copy(alpha = 0.09f)
+): Modifier = composed {
+    val transition = rememberInfiniteTransition(label = "shimmer")
+    val progress by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "shimmerProgress"
+    )
+    drawWithContent {
+        drawContent()
+        val band = size.width * 0.42f
+        val startX = -band + (size.width + band * 2f) * progress
+        drawRect(
+            brush = Brush.linearGradient(
+                colors = listOf(Color.Transparent, highlight, Color.Transparent),
+                start = Offset(startX, 0f),
+                end = Offset(startX + band, size.height)
+            )
+        )
+    }
+}
+
 @Composable
 fun SoftTrackLoadingSkeleton(
     count: Int = 5,
@@ -703,8 +734,8 @@ fun SoftTrackLoadingSkeleton(
 ) {
     val transition = rememberInfiniteTransition(label = "skeletonPulse")
     val alpha by transition.animateFloat(
-        initialValue = 0.35f,
-        targetValue = 0.72f,
+        initialValue = 0.45f,
+        targetValue = 0.8f,
         animationSpec = infiniteRepeatable(
             animation = tween(850, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse
@@ -721,7 +752,8 @@ fun SoftTrackLoadingSkeleton(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(70.dp)
-                    .alpha(alpha),
+                    .alpha(alpha)
+                    .shimmer(),
                 shape = RoundedCornerShape(8.dp),
                 color = Encore.colors.tinted,
                 shadowElevation = 2.dp

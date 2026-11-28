@@ -171,6 +171,13 @@ fun SettingsScreen(viewModel: MusicViewModel) {
                                     .weight(1f)
                                     .fillMaxHeight()
                             )
+                            AppearanceCard(
+                                settings = settings,
+                                onToggleAmoled = { viewModel.setAmoledBlack(it) },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight()
+                            )
                         }
                     }
                 }
@@ -253,6 +260,15 @@ fun SettingsScreen(viewModel: MusicViewModel) {
                         StreamingFormatCard(
                             settings = settings,
                             onSelectContainer = { viewModel.setPreferredContainer(it) },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                }
+                item {
+                    StaggeredEnterItem(index = 9) {
+                        AppearanceCard(
+                            settings = settings,
+                            onToggleAmoled = { viewModel.setAmoledBlack(it) },
                             modifier = Modifier.fillMaxWidth()
                         )
                     }
@@ -1273,6 +1289,46 @@ private fun AboutXroTuneCard(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+        }
+    }
+}
+
+@Composable
+private fun AppearanceCard(
+    settings: UserSettings,
+    onToggleAmoled: (Boolean) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    EncoreCard(modifier = modifier, shape = RoundedCornerShape(8.dp)) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Text(
+                text = "Appearance",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("AMOLED black", style = MaterialTheme.typography.bodyMedium)
+                    Text(
+                        text = "Pure black surfaces for OLED screens",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Spacer(modifier = Modifier.width(8.dp))
+                Switch(
+                    checked = settings.amoledBlack,
+                    onCheckedChange = onToggleAmoled,
+                    modifier = Modifier.testTag("amoled_switch")
+                )
+            }
         }
     }
 }

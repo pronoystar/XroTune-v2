@@ -291,6 +291,10 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch { prefsRepo.setAskDownloadQuality(ask) }
     }
 
+    fun setAmoledBlack(enabled: Boolean) {
+        viewModelScope.launch { prefsRepo.setAmoledBlack(enabled) }
+    }
+
     fun updateUserProfile(
         displayName: String,
         bio: String,

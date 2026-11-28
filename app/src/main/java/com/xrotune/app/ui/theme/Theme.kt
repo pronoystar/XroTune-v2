@@ -69,9 +69,14 @@ private fun scheme(c: EncoreColors, dark: Boolean) =
 @Composable
 fun XroTuneTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
+    amoledBlack: Boolean = false,
     content: @Composable () -> Unit
 ) {
-    val palette = if (darkTheme) EncoreDark else EncoreLight
+    val palette = when {
+        darkTheme && amoledBlack -> EncoreAmoled
+        darkTheme -> EncoreDark
+        else -> EncoreLight
+    }
 
     CompositionLocalProvider(
         LocalEncore provides palette,
