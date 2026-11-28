@@ -22,7 +22,7 @@ private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(na
 data class UserSettings(
     val preferredContainer: String = "any",          // any, mp4, webm
     val preferredDownloadQuality: String = "high",   // high, medium, low
-    val askDownloadQuality: Boolean = true,
+    val askDownloadQuality: Boolean = false,
     val shuffleEnabled: Boolean = false,
     val repeatMode: Int = 0                          // 0 = off, 1 = all, 2 = one
 )

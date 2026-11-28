@@ -2,20 +2,17 @@ package com.xrotune.app.ui.screens
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.runtime.rememberCoroutineScope
+import com.xrotune.app.data.update.UpdateController
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.GraphicEq
-import androidx.compose.material.icons.filled.LibraryMusic
-import androidx.compose.material.icons.filled.Link
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -39,25 +36,29 @@ import com.xrotune.app.ui.components.IosPillButton
 import com.xrotune.app.ui.components.IosSurfaceChip
 import com.xrotune.app.ui.components.IosTextField
 import com.xrotune.app.ui.components.MusicShelfItemCard
-import com.xrotune.app.ui.components.ObsidianGlassCard
+import com.xrotune.app.ui.components.EncoreCard
 import com.xrotune.app.ui.components.ProgressiveArtworkImage
 import com.xrotune.app.ui.components.SoftTrackLoadingSkeleton
 import com.xrotune.app.ui.components.SongRowCard
 import com.xrotune.app.ui.components.StaggeredEnterItem
 import com.xrotune.app.ui.components.TrackOptionsSheet
 import com.xrotune.app.ui.components.iosClickable
-import com.xrotune.app.ui.theme.CoralPulse
-import com.xrotune.app.ui.theme.ElectricViolet
-import com.xrotune.app.ui.theme.TintedSurface
-import com.xrotune.app.ui.theme.TintedSurfaceHigh
 import com.xrotune.app.ui.util.toSearchResultItem
 import com.xrotune.app.ui.viewmodel.MusicViewModel
+import com.xrotune.app.ui.theme.Encore
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
+import androidx.compose.ui.platform.LocalContext
+import com.xrotune.app.ui.components.XroIcons
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(
     viewModel: MusicViewModel,
     onNavigateToSearch: () -> Unit,
-    onNavigateToPlaylists: () -> Unit
+    onNavigateToPlaylists: () -> Unit,
+    onOpenSettings: () -> Unit = {}
 ) {
     val homeResults = viewModel.homeResults
     val savedSongs by viewModel.savedSongs.collectAsStateWithLifecycle()
@@ -71,6 +72,9 @@ fun HomeScreen(
     var optionsTrack by remember { mutableStateOf<SearchResultItem?>(null) }
     var addToPlaylistTrack by remember { mutableStateOf<SearchResultItem?>(null) }
     var showLinkDialog by remember { mutableStateOf(false) }
+    var showOverflowMenu by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    val updateScope = rememberCoroutineScope()
     var linkInput by remember { mutableStateOf("") }
 
     val moodGenres = remember {
@@ -105,13 +109,26 @@ fun HomeScreen(
             if (viewModel.homeFeedMode == "trending") viewModel.musicTrendingShelves else viewModel.musicHomeShelves
         }
 
-        LazyColumn(
+        var pullRefreshing by remember { mutableStateOf(false) }
+        LaunchedEffect(viewModel.isLoadingHome) {
+            if (!viewModel.isLoadingHome) pullRefreshing = false
+        }
+
+        PullToRefreshBox(
+            isRefreshing = pullRefreshing,
+            onRefresh = {
+                pullRefreshing = true
+                viewModel.refreshHomeFeed()
+            },
             modifier = Modifier
                 .widthIn(max = 1160.dp)
-                .fillMaxSize(),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(20.dp)
+                .fillMaxSize()
         ) {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(20.dp)
+            ) {
             item {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -120,19 +137,18 @@ fun HomeScreen(
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Surface(
-                            shape = RoundedCornerShape(14.dp),
+                            shape = RoundedCornerShape(8.dp),
                             color = Color.Transparent,
-                            shadowElevation = 10.dp
                         ) {
                             Box(
                                 modifier = Modifier
                                     .size(44.dp)
-                                    .clip(RoundedCornerShape(14.dp))
-                                    .background(Brush.linearGradient(listOf(ElectricViolet, CoralPulse))),
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(Encore.colors.green),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
-                                    imageVector = Icons.Default.GraphicEq,
+                                    imageVector = XroIcons.GraphicEq,
                                     contentDescription = null,
                                     tint = MaterialTheme.colorScheme.onPrimary
                                 )
@@ -147,87 +163,102 @@ fun HomeScreen(
                                 color = MaterialTheme.colorScheme.onBackground
                             )
                             Text(
-                                text = "Music Studio & Offline Player",
+                                text = "Music, your way",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     }
 
-                    IosIconButton(
-                        onClick = { viewModel.refreshHomeFeed() },
-                        containerColor = TintedSurfaceHigh,
-                        size = 44.dp,
-                        modifier = Modifier.testTag("home_refresh_button")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Refresh,
-                            contentDescription = "Refresh Feed",
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-            }
-
-            item {
-                StaggeredEnterItem(index = 0) {
-                    Surface(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(26.dp),
-                        color = TintedSurface,
-                        shadowElevation = 12.dp,
-                        tonalElevation = 0.dp
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .background(
-                                    Brush.linearGradient(
-                                        listOf(
-                                            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f),
-                                            MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.42f),
-                                            TintedSurface
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box {
+                            IosIconButton(
+                                onClick = { showOverflowMenu = true },
+                                containerColor = Color.Transparent,
+                                size = 40.dp,
+                                modifier = Modifier.testTag("home_overflow_button")
+                            ) {
+                                Icon(
+                                    imageVector = XroIcons.MoreVert,
+                                    contentDescription = "More options",
+                                    tint = Encore.colors.textPrimary
+                                )
+                            }
+                            DropdownMenu(
+                                expanded = showOverflowMenu,
+                                onDismissRequest = { showOverflowMenu = false },
+                                containerColor = Encore.colors.elevated
+                            ) {
+                                DropdownMenuItem(
+                                    text = { Text("Settings") },
+                                    leadingIcon = {
+                                        Icon(
+                                            imageVector = XroIcons.Settings,
+                                            contentDescription = null,
+                                            tint = Encore.colors.textSubdued
                                         )
-                                    )
-                                )
-                                .padding(22.dp)
-                        ) {
-                            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                                Text(
-                                    text = "Listen Live or Offline",
-                                    style = MaterialTheme.typography.headlineMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onBackground
-                                )
-                                Text(
-                                    text = "Browse Music Home, Trending charts, albums, artists, lyrics, and radio mixes with instant offline saving.",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                    IosPillButton(
-                                        onClick = onNavigateToSearch,
-                                        containerColor = MaterialTheme.colorScheme.primary,
-                                        contentColor = MaterialTheme.colorScheme.onPrimary,
-                                        shadowElevation = 8.dp,
-                                        modifier = Modifier.testTag("home_search_cta")
-                                    ) {
-                                        Icon(Icons.Default.Search, contentDescription = null, modifier = Modifier.size(18.dp))
-                                        Spacer(modifier = Modifier.width(6.dp))
-                                        Text("Search Music", fontWeight = FontWeight.SemiBold)
+                                    },
+                                    onClick = {
+                                        showOverflowMenu = false
+                                        onOpenSettings()
                                     }
-                                    IosPillButton(
-                                        onClick = { showLinkDialog = true },
-                                        containerColor = TintedSurfaceHigh,
-                                        contentColor = MaterialTheme.colorScheme.onSurface,
-                                        shadowElevation = 4.dp,
-                                        modifier = Modifier.testTag("home_paste_link_cta")
-                                    ) {
-                                        Icon(Icons.Default.Link, contentDescription = null, modifier = Modifier.size(18.dp))
-                                        Spacer(modifier = Modifier.width(6.dp))
-                                        Text("Open Link / ID", fontWeight = FontWeight.Medium)
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("Battery optimisation") },
+                                    leadingIcon = {
+                                        Icon(
+                                            imageVector = XroIcons.BatterySaver,
+                                            contentDescription = null,
+                                            tint = Encore.colors.textSubdued
+                                        )
+                                    },
+                                    onClick = {
+                                        showOverflowMenu = false
+                                        runCatching {
+                                            context.startActivity(
+                                                Intent(
+                                                    Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                                                    Uri.parse("package:${context.packageName}")
+                                                )
+                                            )
+                                        }
                                     }
-                                }
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("Open link or ID") },
+                                    leadingIcon = {
+                                        Icon(
+                                            imageVector = XroIcons.Link,
+                                            contentDescription = null,
+                                            tint = Encore.colors.textSubdued
+                                        )
+                                    },
+                                    onClick = {
+                                        showOverflowMenu = false
+                                        showLinkDialog = true
+                                    }
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("Check for updates") },
+                                    onClick = {
+                                        showOverflowMenu = false
+                                        updateScope.launch { UpdateController.check(context, force = true) }
+                                    }
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("Refresh") },
+                                    leadingIcon = {
+                                        Icon(
+                                            imageVector = XroIcons.Refresh,
+                                            contentDescription = null,
+                                            tint = Encore.colors.textSubdued
+                                        )
+                                    },
+                                    onClick = {
+                                        showOverflowMenu = false
+                                        viewModel.refreshHomeFeed()
+                                    }
+                                )
                             }
                         }
                     }
@@ -313,7 +344,6 @@ fun HomeScreen(
                                 onClick = onNavigateToPlaylists,
                                 containerColor = Color.Transparent,
                                 contentColor = MaterialTheme.colorScheme.primary,
-                                shadowElevation = 0.dp,
                                 contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
                             ) {
                                 Text("Manage", style = MaterialTheme.typography.labelLarge)
@@ -322,27 +352,26 @@ fun HomeScreen(
                         Spacer(modifier = Modifier.height(8.dp))
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             items(playlists, key = { it.id }) { pl ->
-                                ObsidianGlassCard(
+                                EncoreCard(
                                     modifier = Modifier
                                         .width(164.dp)
                                         .iosClickable(scaleDown = 0.965f) {
                                             viewModel.requestOpenPlaylist(pl.id, pl.name)
                                             onNavigateToPlaylists()
                                         },
-                                    shape = RoundedCornerShape(18.dp),
-                                    shadowElevation = 6.dp
+                                    shape = RoundedCornerShape(8.dp),
                                 ) {
                                     Column(modifier = Modifier.padding(10.dp)) {
                                         Box(
                                             modifier = Modifier
                                                 .fillMaxWidth()
                                                 .height(92.dp)
-                                                .clip(RoundedCornerShape(12.dp))
+                                                .clip(RoundedCornerShape(8.dp))
                                                 .background(MaterialTheme.colorScheme.background),
                                             contentAlignment = Alignment.Center
                                         ) {
                                             Icon(
-                                                imageVector = Icons.Default.LibraryMusic,
+                                                imageVector = XroIcons.LibraryMusic,
                                                 contentDescription = null,
                                                 tint = MaterialTheme.colorScheme.primary,
                                                 modifier = Modifier.size(30.dp)
@@ -373,13 +402,12 @@ fun HomeScreen(
                             }
 
                             item {
-                                ObsidianGlassCard(
+                                EncoreCard(
                                     modifier = Modifier
                                         .width(148.dp)
                                         .height(152.dp)
                                         .iosClickable(scaleDown = 0.965f) { onNavigateToPlaylists() },
-                                    shape = RoundedCornerShape(18.dp),
-                                    shadowElevation = 6.dp
+                                    shape = RoundedCornerShape(8.dp),
                                 ) {
                                     Column(
                                         modifier = Modifier.fillMaxSize(),
@@ -394,7 +422,7 @@ fun HomeScreen(
                                             contentAlignment = Alignment.Center
                                         ) {
                                             Icon(
-                                                imageVector = Icons.Default.Add,
+                                                imageVector = XroIcons.Add,
                                                 contentDescription = "Create Playlist",
                                                 tint = MaterialTheme.colorScheme.primary
                                             )
@@ -428,21 +456,20 @@ fun HomeScreen(
                             }
                             LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                 items(recentItems, key = { it.videoId ?: it.hashCode() }) { song ->
-                                    ObsidianGlassCard(
+                                    EncoreCard(
                                         modifier = Modifier
                                             .width(166.dp)
                                             .iosClickable(scaleDown = 0.965f) {
                                                 viewModel.playTrack(song, recentItems, openPlayerSheet = true)
                                             },
-                                        shape = RoundedCornerShape(18.dp),
-                                        shadowElevation = 6.dp
+                                        shape = RoundedCornerShape(8.dp),
                                     ) {
                                         Column(modifier = Modifier.padding(10.dp)) {
                                             Box(
                                                 modifier = Modifier
                                                     .fillMaxWidth()
                                                     .height(94.dp)
-                                                    .clip(RoundedCornerShape(12.dp))
+                                                    .clip(RoundedCornerShape(8.dp))
                                                     .background(MaterialTheme.colorScheme.background)
                                             ) {
                                                 ProgressiveArtworkImage(
@@ -459,12 +486,12 @@ fun HomeScreen(
                                                         .size(30.dp)
                                                         .clip(CircleShape)
                                                         .background(
-                                                            Brush.linearGradient(listOf(ElectricViolet, CoralPulse))
+                                                            Encore.colors.green
                                                         ),
                                                     contentAlignment = Alignment.Center
                                                 ) {
                                                     Icon(
-                                                        imageVector = Icons.Default.PlayArrow,
+                                                        imageVector = XroIcons.PlayArrow,
                                                         contentDescription = "Play",
                                                         tint = MaterialTheme.colorScheme.onPrimary,
                                                         modifier = Modifier.size(16.dp)
@@ -522,9 +549,8 @@ fun HomeScreen(
                 }
                 viewModel.homeError != null && videoItems.isEmpty() -> {
                     item {
-                        ObsidianGlassCard(
-                            shape = RoundedCornerShape(22.dp),
-                            shadowElevation = 8.dp,
+                        EncoreCard(
+                            shape = RoundedCornerShape(8.dp),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Column(
@@ -585,13 +611,14 @@ fun HomeScreen(
                     }
                 }
             }
+            }
         }
     }
 
     if (showLinkDialog) {
         AlertDialog(
             onDismissRequest = { showLinkDialog = false },
-            containerColor = TintedSurface,
+            containerColor = Encore.colors.tinted,
             title = { Text("Load Video Link or ID") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -622,7 +649,7 @@ fun HomeScreen(
                         }
                     },
                     enabled = linkInput.isNotBlank(),
-                    shape = RoundedCornerShape(14.dp)
+                    shape = RoundedCornerShape(8.dp)
                 ) {
                     Text("Inspect & Play")
                 }
@@ -632,7 +659,6 @@ fun HomeScreen(
                     onClick = { showLinkDialog = false },
                     containerColor = Color.Transparent,
                     contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                    shadowElevation = 0.dp
                 ) {
                     Text("Cancel")
                 }
