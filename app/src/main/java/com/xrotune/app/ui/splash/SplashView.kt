@@ -7,6 +7,9 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.RadialGradient
+import android.graphics.Shader
+import android.graphics.Typeface
 import android.util.AttributeSet
 import android.view.View
 import android.view.animation.LinearInterpolator
@@ -30,8 +33,10 @@ import kotlin.math.sqrt
  *   1.50 - 1.76  diagonal slash wipes the long X stroke in
  *   1.72 - 2.00  the two ink wedges spread in
  *   2.00 - 2.46  three sound-wave arcs pop with a jelly bounce
- *   2.40 - 2.56  one pulse
- *   2.56 - 2.80  circle fills the screen, iris hole opens onto the home screen
+ *   2.06 - 2.42  badge settles back and lifts, green aura breathes in
+ *   2.10 - 2.90  hairline, XROTUNE wordmark and tagline lock up
+ *   2.42 - 2.62  one pulse
+ *   2.98 - 3.28  circle fills the screen, iris hole opens onto the home screen
  */
 class SplashView @JvmOverloads constructor(
     context: Context,
@@ -67,6 +72,39 @@ class SplashView @JvmOverloads constructor(
     private val inkPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.FILL
         color = INK
+    }
+
+    /** Soft green aura behind the badge: depth on a pure-black canvas. */
+    private val glowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.FILL
+        shader = RadialGradient(
+            CX, CY, R_LOGO * 2.05f,
+            intArrayOf(0x6600FA7D, 0x2400FA7D, 0x0000FA7D),
+            floatArrayOf(0f, 0.52f, 1f),
+            Shader.TileMode.CLAMP
+        )
+    }
+
+    private val linePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = GREEN
+        strokeWidth = 3f
+        strokeCap = Paint.Cap.ROUND
+    }
+
+    private val wordPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = 0xFFFFFFFF.toInt()
+        typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
+        textSize = 86f
+        letterSpacing = 0.30f
+        isSubpixelText = true
+    }
+
+    private val tagPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = 0xFF9DB6A6.toInt()
+        typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+        textSize = 30f
+        letterSpacing = 0.44f
+        isSubpixelText = true
     }
 
     private val inkStroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -250,8 +288,17 @@ class SplashView @JvmOverloads constructor(
             1f + 0.055f * sin(pp * PI.toFloat())
         }
 
+        // The badge settles into place so the wordmark gets room underneath it.
+        val settle = easeInOutCubic(clamp01((timeSec - T_SETTLE_START) / (T_SETTLE_END - T_SETTLE_START)))
+        val badgeScale = lerp(1f, 0.82f, settle)
+        val badgeLift = lerp(0f, -46f, settle)
+
+        drawGlow(canvas)
+
         canvas.save()
-        if (pulse != 1f) canvas.scale(pulse, pulse, CX, CY)
+        canvas.translate(0f, badgeLift)
+        val badgePulse = pulse * badgeScale
+        if (badgePulse != 1f) canvas.scale(badgePulse, badgePulse, CX, CY)
 
         canvas.drawCircle(CX, CY, R_LOGO, greenPaint)
 
@@ -301,6 +348,40 @@ class SplashView @JvmOverloads constructor(
         }
 
         canvas.restore()
+
+        drawBrand(canvas)
+    }
+
+    private fun drawGlow(canvas: Canvas) {
+        val fadeIn = clamp01((timeSec - T_MERGE_START) / 0.7f)
+        if (fadeIn <= 0f) return
+        val breath = 0.55f + 0.45f * sin(timeSec * 2.1f)
+        glowPaint.alpha = (150 * fadeIn * (0.7f + 0.3f * breath)).toInt().coerceIn(0, 255)
+        canvas.drawCircle(CX, CY, R_LOGO * 2.05f, glowPaint)
+    }
+
+    /** Brand lockup: hairline, letterspaced wordmark, tagline. */
+    private fun drawBrand(canvas: Canvas) {
+        val sweep = easeOutCubic(clamp01((timeSec - (T_SETTLE_START + 0.04f)) / 0.34f))
+        if (sweep <= 0f) return
+
+        val baseline = CY + 470f
+        val half = 92f * sweep
+        linePaint.alpha = (150 * sweep).toInt().coerceIn(0, 255)
+        canvas.drawLine(CX - half, baseline - 92f, CX + half, baseline - 92f, linePaint)
+
+        wordPaint.alpha = (255 * sweep).toInt().coerceIn(0, 255)
+        wordPaint.letterSpacing = lerp(0.52f, 0.30f, sweep)
+        val wordWidth = wordPaint.measureText(WORDMARK)
+        canvas.drawText(WORDMARK, CX - wordWidth * 0.5f, baseline, wordPaint)
+
+        val tag = easeOutCubic(clamp01((timeSec - (T_SETTLE_START + 0.16f)) / 0.34f))
+        if (tag > 0f) {
+            tagPaint.alpha = (200 * tag).toInt().coerceIn(0, 255)
+            tagPaint.letterSpacing = lerp(0.60f, 0.44f, tag)
+            val tagWidth = tagPaint.measureText(TAGLINE)
+            canvas.drawText(TAGLINE, CX - tagWidth * 0.5f, baseline + 52f, tagPaint)
+        }
     }
 
     private fun drawFill(canvas: Canvas, w: Float, h: Float) {
@@ -493,12 +574,16 @@ class SplashView @JvmOverloads constructor(
         const val T_WEDGE_START = 1.72f
         const val T_WEDGE_END = 2.00f
         const val T_ARCS_START = 2.00f
-        const val T_PULSE_START = 2.40f
-        const val T_PULSE_END = 2.56f
-        const val T_FILL_START = 2.56f
-        const val T_HOLE_START = 2.66f
-        const val T_END = 2.80f
+        const val T_SETTLE_START = 2.06f
+        const val T_SETTLE_END = 2.42f
+        const val T_PULSE_START = 2.42f
+        const val T_PULSE_END = 2.62f
+        const val T_FILL_START = 2.98f
+        const val T_HOLE_START = 3.12f
+        const val T_END = 3.28f
 
+        const val WORDMARK = "XROTUNE"
+        const val TAGLINE = "TUNE INTO YOUR SOUND"
         const val BG = 0xFF000000.toInt()
         const val GREEN = 0xFF00FA7D.toInt()
         const val INK = 0xFF000000.toInt()

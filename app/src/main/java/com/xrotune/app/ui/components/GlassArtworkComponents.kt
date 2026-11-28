@@ -4,9 +4,13 @@ import android.os.Build
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.Animatable
+import kotlinx.coroutines.launch
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -111,14 +115,31 @@ fun AdaptiveFullArtworkFrame(
         label = "artworkPlayScale"
     )
 
+    // Each new track pops the cover in, so the player never swaps artwork statically.
+    val enterScale = remember { Animatable(0.88f) }
+    val enterAlpha = remember { Animatable(0f) }
+    LaunchedEffect(videoId) {
+        enterScale.snapTo(0.88f)
+        enterAlpha.snapTo(0f)
+        launch {
+            enterScale.animateTo(
+                targetValue = 1f,
+                animationSpec = spring(dampingRatio = 0.62f, stiffness = 300f)
+            )
+        }
+        enterAlpha.animateTo(1f, animationSpec = tween(durationMillis = 240))
+    }
+
     val shape = RoundedCornerShape(cornerRadius)
 
     Surface(
         modifier = modifier
             .aspectRatio(smoothAspect, matchHeightConstraintsFirst = false)
             .graphicsLayer {
-                scaleX = playScale
-                scaleY = playScale
+                val combined = playScale * enterScale.value
+                scaleX = combined
+                scaleY = combined
+                alpha = enterAlpha.value
             },
         shape = shape,
         color = Encore.colors.tinted,

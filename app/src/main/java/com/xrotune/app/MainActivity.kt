@@ -34,6 +34,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.res.stringResource
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.animate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalConfiguration
@@ -303,9 +304,21 @@ fun MainAppScreen(
                                             selected = selected,
                                             onClick = { navigateTo(screen.route) },
                                             icon = {
+                                                val iconScale by animateFloatAsState(
+                                                    targetValue = if (selected) 1f else 0.9f,
+                                                    animationSpec = spring(
+                                                        dampingRatio = 0.55f,
+                                                        stiffness = 720f
+                                                    ),
+                                                    label = "navIconScale"
+                                                )
                                                 Icon(
                                                     imageVector = if (selected) screen.selectedIcon else screen.unselectedIcon,
-                                                    contentDescription = label
+                                                    contentDescription = label,
+                                                    modifier = Modifier.graphicsLayer {
+                                                        scaleX = iconScale
+                                                        scaleY = iconScale
+                                                    }
                                                 )
                                             },
                                             label = { Text(label) }
@@ -398,11 +411,15 @@ fun MainAppScreen(
             }
         }
 
-        if (nowPlayingOverlayVisible) {
+        AnimatedVisibility(
+            visible = nowPlayingOverlayVisible,
+            enter = fadeIn(tween(220)),
+            exit = fadeOut(tween(180)),
+            modifier = Modifier.zIndex(9f)
+        ) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .zIndex(9f)
                     .graphicsLayer {
                         val progress = (sheetOffsetPx.floatValue / collapseDistancePx)
                             .coerceIn(0f, 1f)
@@ -415,10 +432,28 @@ fun MainAppScreen(
                         onClick = { viewModel.showNowPlayingSheet = false }
                     )
             )
+        }
+
+        AnimatedVisibility(
+            visible = nowPlayingOverlayVisible,
+            // Rises like a sheet and settles with a spring, then fades out on dismiss.
+            enter = slideInVertically(
+                animationSpec = spring(dampingRatio = 0.86f, stiffness = 330f),
+                initialOffsetY = { it }
+            ) + fadeIn(tween(170)) + scaleIn(
+                animationSpec = spring(dampingRatio = 0.9f, stiffness = 380f),
+                initialScale = 0.94f,
+                transformOrigin = TransformOrigin(0.5f, 1f)
+            ),
+            exit = slideOutVertically(
+                animationSpec = spring(dampingRatio = 0.92f, stiffness = 420f),
+                targetOffsetY = { it }
+            ) + fadeOut(tween(150)),
+            modifier = Modifier.zIndex(10f)
+        ) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .zIndex(10f)
                     .graphicsLayer {
                         val progress = (sheetOffsetPx.floatValue / collapseDistancePx)
                             .coerceIn(0f, 1f)
